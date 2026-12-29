@@ -1,0 +1,145 @@
+{
+  "schema_version": "1.0",
+  "generated_at": "2026-12-29T01:51:38Z",
+  "is_fixture": false,
+  "total": 294,
+  "shards_loaded": [
+    {
+      "shard": "cardiac_companion",
+      "file": "cardiac_companion.json",
+      "source_group": "WA0019 Fetal Cardiac Anomalies + Fetal Medicine Radiologist Companion (87p Indian Fellowship Edition)",
+      "count": 52,
+      "sources_audited_count": 2,
+      "gaps_count": 7
+    },
+    {
+      "shard": "wa0020_sfm_brain",
+      "file": "wa0020_sfm_brain.json",
+      "source_group": "SFM FetalNeurocon 2024 Fetal Brain Biometry & Published Protocols (WA0020 PDF)",
+      "count": 36,
+      "sources_audited_count": 1,
+      "gaps_count": 7
+    },
+    {
+      "shard": "wa0029_atlas",
+      "file": "wa0029_atlas.json",
+      "source_group": "Local WA0029 PDF Atlas + 2 local JPEG nomogram photos",
+      "count": 56,
+      "sources_audited_count": 3,
+      "gaps_count": 5
+    },
+    {
+      "shard": "web_barcelona_perinatology",
+      "file": "web_barcelona_perinatology.json",
+      "source_group": "Fetal Medicine Barcelona (BCNatal) & Perinatology.com",
+      "count": 66,
+      "sources_audited_count": 5,
+      "gaps_count": 8
+    },
+    {
+      "shard": "web_indian_and_gaps",
+      "file": "web_indian_and_gaps.json",
+      "source_group": "Indian Population Nomograms, IRIA/SFM Guidelines, INTERGROWTH-21st, WHO 2017, Gynec US & Missed International Classics",
+      "count": 84,
+      "sources_audited_count": 50,
+      "gaps_count": 9
+    }
+  ],
+  "allowed_categories": [
+    "Early Pregnancy & Dating",
+    "First-Trimester Screening & NT",
+    "Neurosonography & Brain",
+    "Face, Neck & Airway",
+    "Fetal Cardiology",
+    "Thorax & Lungs",
+    "Abdomen & GI",
+    "Genitourinary & Renal",
+    "Musculoskeletal & Growth",
+    "Doppler & Placenta",
+    "Amniotic Fluid & Cervix",
+    "Multiple Gestation",
+    "Biometry & EFW",
+    "Indian Population & Guidelines",
+    "Statistics & Reference Tools",
+    "Gynecologic & Pelvic"
+  ],
+  "counts": {
+    "by_category": {
+      "Abdomen & GI": 7,
+      "Amniotic Fluid & Cervix": 9,
+      "Biometry & EFW": 31,
+      "Doppler & Placenta": 44,
+      "Early Pregnancy & Dating": 20,
+      "Face, Neck & Airway": 9,
+      "Fetal Cardiology": 20,
+      "First-Trimester Screening & NT": 23,
+      "Genitourinary & Renal": 5,
+      "Gynecologic & Pelvic": 15,
+      "Indian Population & Guidelines": 15,
+      "Multiple Gestation": 15,
+      "Musculoskeletal & Growth": 5,
+      "Neurosonography & Brain": 54,
+      "Statistics & Reference Tools": 11,
+      "Thorax & Lungs": 11
+    },
+    "by_indian_priority": {
+      "high": 102,
+      "medium": 110,
+      "standard": 82
+    },
+    "by_population": {
+      "Asian": 3,
+      "Caucasian": 18,
+      "Indian": 56,
+      "International": 144,
+      "Mixed/Multi-ethnic": 44,
+      "North American": 4,
+      "Spanish/European": 24,
+      "Thai": 1
+    },
+    "by_data_kind": {
+      "calculator_link": 12,
+      "clinical_algorithm": 28,
+      "cutoff_table": 73,
+      "equation": 27,
+      "mean_sd_table": 28,
+      "mixed": 36,
+      "percentile_table": 84,
+      "zscore_formula": 6
+    },
+    "by_origin_type": {
+      "fetal_barcelona": 39,
+      "internet": 84,
+      "local_image": 2,
+      "local_pdf": 142,
+      "perinatology": 27
+    },
+    "by_shard": {
+      "cardiac_companion": 52,
+      "wa0020_sfm_brain": 36,
+      "wa0029_atlas": 56,
+      "web_barcelona_perinatology": 66,
+      "web_indian_and_gaps": 84
+    },
+    "by_trimester": {
+      "1st": 89,
+      "2nd": 237,
+      "3rd": 226
+    },
+    "has_table": 243,
+    "has_js_formula": 135,
+    "has_equation_text": 142,
+    "has_cutoffs": 216,
+    "total_table_rows": 3739
+  },
+  "validation": {
+    "error_count": 0,
+    "warning_count": 0,
+    "duplicate_count": 0,
+    "invalid_formula_count": 0,
+    "errors": [],
+    "warnings": [],
+    "duplicates_detected": [],
+    "invalid_formulas": []
+  }
+}
