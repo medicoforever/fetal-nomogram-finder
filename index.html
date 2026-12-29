@@ -3,10 +3,15 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#0f1722" id="metaThemeColor">
+  <meta name="theme-color" content="#111a24" id="metaThemeColor">
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="NomogramHub" />
   <meta name="description" content="Ultra-fast offline radiology nomogram finder for Indian radiologists: obstetric, fetal medicine, Doppler, neurosonography, cardiac, and gynecologic reference tables, curves, and formulas.">
   <title>Nomogram Finder — Radiology Workstation</title>
   <link rel="icon" type="image/svg+xml" href="./icons/icon.svg">
+  <link rel="apple-touch-icon" href="./icons/icon.svg" />
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="stylesheet" href="./styles.css">
 </head>
@@ -24,12 +29,12 @@
       </div>
 
       <div class="topbar-actions">
-        <button type="button" id="indianBoostBtn" class="pill-toggle active" aria-pressed="true" title="Prioritize Indian population, SFM, IRIA-Samrakshan, and INTERGROWTH-21st nomograms">
+        <button type="button" id="indianBoostBtn" class="pill-toggle active" aria-pressed="true" aria-label="Indian Priority Boost" title="Prioritize Indian population, SFM, IRIA-Samrakshan, and INTERGROWTH-21st nomograms">
           <span class="india-dot" aria-hidden="true"></span>
-          <span>Indian Priority</span>
+          <span class="indian-label">Indian Priority</span><span class="indian-label-short" aria-hidden="true">Indian</span>
         </button>
 
-        <button type="button" id="openCalcBtn" class="btn-ghost" title="Open bedside quick calculators (EDD/GA, CPR, UCR, Z-score, CVR, LHR, Hadlock, MCA-PSV)">
+        <button type="button" id="openCalcBtn" class="btn-ghost" aria-label="Quick Calc" title="Open bedside quick calculators (EDD/GA, CPR, UCR, Z-score, CVR, LHR, Hadlock, MCA-PSV)">
           <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="4" y="2" width="16" height="20" rx="2"/><line x1="8" y1="6" x2="16" y2="6"/><line x1="8" y1="11" x2="10" y2="11"/><line x1="14" y1="11" x2="16" y2="11"/><line x1="8" y1="15" x2="10" y2="15"/><line x1="14" y1="15" x2="16" y2="15"/><line x1="8" y1="19" x2="16" y2="19"/></svg>
           <span class="btn-label">Quick Calc</span>
         </button>
@@ -49,10 +54,11 @@
         <input
           id="searchInput"
           type="search"
+          inputmode="search"
+          enterkeyhint="search"
           autocomplete="off"
           autocapitalize="none"
           spellcheck="false"
-          autofocus
           placeholder="Search nomogram, acronym, cutoff… e.g. afi, cpr, nbl, mca psv, uta, tcd, hadlock, samrakshan, utd, o-rads"
           aria-label="Search nomograms"
         >
@@ -85,7 +91,12 @@
   </header>
 
   <section class="filters-bar" aria-label="Filters">
-    <div class="filters-inner">
+    <div class="filters-mobile-bar">
+      <button type="button" id="mobileFiltersToggleBtn" class="btn-ghost filters-toggle-btn" aria-expanded="false" aria-controls="filtersPanel">Filters <span id="activeFiltersBadge" class="filter-count-badge" hidden>0</span></button>
+      <span id="mobileActiveFilterSummary" class="filters-summary-text">All filters</span>
+      <button type="button" id="mobileResetFiltersBtn" class="btn-link" hidden>Reset</button>
+    </div>
+    <div id="filtersPanel" class="filters-inner">
       <div class="filter-group">
         <label class="sr-only" for="categoryFilter">Category</label>
         <select id="categoryFilter" class="filter-select" aria-label="Filter by category">
@@ -124,6 +135,9 @@
       </div>
 
       <button type="button" id="resetFiltersBtn" class="btn-link" hidden>Reset</button>
+      <div class="filters-mobile-footer">
+        <button type="button" id="mobileFiltersDoneBtn" class="btn-primary">Show Results</button>
+      </div>
     </div>
   </section>
 
@@ -144,6 +158,8 @@
     <aside class="detail-pane" id="detailPane" aria-label="Nomogram details">
       <div class="mobile-detail-bar">
         <button type="button" id="mobileBackBtn" class="btn-ghost">← Back to Results</button>
+        <span id="mobileDetailTitle" class="mobile-detail-title" aria-hidden="true"></span>
+        <button type="button" id="mobileDetailCalcBtn" class="btn-ghost" aria-label="Open Quick Calculators">Calc</button>
       </div>
       <div id="detailContent" class="detail-content">
         <div class="welcome-panel">
@@ -172,12 +188,13 @@
 
   <div id="calcModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="calcModalTitle" hidden>
     <div class="modal-card">
+      <div class="modal-sheet-handle" aria-hidden="true"></div>
       <div class="modal-head">
         <div>
           <h2 id="calcModalTitle">Bedside Quick Calculators</h2>
           <p class="modal-sub">Offline workstation calculators — regression equations bind dynamically to verified merged shard formulas.</p>
         </div>
-        <button type="button" id="closeCalcBtn" class="btn-icon" aria-label="Close quick calculators">&times;</button>
+        <button type="button" id="closeCalcBtn" class="btn-icon" aria-label="Close Quick Calculators">&times;</button>
       </div>
       <div id="calcTabs" class="calc-tabs" role="tablist"></div>
       <div id="calcBody" class="calc-body"></div>
