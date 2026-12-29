@@ -1,7 +1,7 @@
 /* Nomogram Finder Service Worker — Offline-First Relative Paths */
 'use strict';
 
-const CACHE_VERSION = 'nomogram-hub-v3';
+const CACHE_VERSION = 'nomogram-hub-v4';
 const SHELL_ASSETS = [
   './',
   './index.html',
@@ -18,7 +18,8 @@ const DATA_ASSETS = [
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(CACHE_VERSION).then(async (cache) => {
-      await cache.addAll(SHELL_ASSETS);
+      // Bypass HTTP cache on install so a version bump fetches fresh shell assets
+      await cache.addAll(SHELL_ASSETS.map((url) => new Request(url, { cache: 'reload' })));
       // Cache data assets individually so install never fails if data is absent
       await Promise.allSettled(
         DATA_ASSETS.map((url) =>
@@ -51,35 +52,55 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
 
-  const isData = url.pathname.endsWith('/data/nomograms.json') || url.pathname.endsWith('/data/meta.json');
+  const isData = /\/data\/[^/]+\.json$/.test(url.pathname);
+  const isNavigate = req.mode === 'navigate';
 
-  if (isData) {
-    // Network-first for merged nomogram JSON so updates show up immediately, falling back to cache offline
+  if (isData || isNavigate) {
+    // Network-first for data JSON and HTML navigation so updates arrive immediately, falling back to cache offline
     event.respondWith(
       fetch(req)
         .then((resp) => {
-          if (resp.ok) {
+          if (resp.ok && (resp.type === 'basic' || resp.type === 'cors')) {
             const copy = resp.clone();
-            caches.open(CACHE_VERSION).then((c) => c.put(req, copy));
+            caches.open(CACHE_VERSION).then((c) => c.put(req, copy)).catch(() => {});
           }
           return resp;
         })
-        .catch(() => caches.match(req))
+        .catch(async () => {
+          const cache = await caches.open(CACHE_VERSION);
+          const cached = await cache.match(req);
+          if (cached) return cached;
+          if (isNavigate) {
+            return (await cache.match('./index.html')) || (await cache.match('./')) || Response.error();
+          }
+          return Response.error();
+        })
     );
     return;
   }
 
-  // Cache-first for app shell assets
-  event.respondWith(
-    caches.match(req).then((cached) => {
-      if (cached) return cached;
-      return fetch(req).then((resp) => {
-        if (resp.ok && resp.type === 'basic') {
-          const copy = resp.clone();
-          caches.open(CACHE_VERSION).then((c) => c.put(req, copy));
-        }
-        return resp;
-      });
+  // Stale-while-revalidate for other same-origin shell GETs (.css, .js, .webmanifest, .svg, etc.)
+  const cachePromise = caches.open(CACHE_VERSION);
+  const networkPromise = fetch(req)
+    .then((resp) => {
+      if (resp.ok && (resp.type === 'basic' || resp.type === 'cors')) {
+        const copy = resp.clone();
+        return cachePromise
+          .then((cache) => cache.put(req, copy).catch(() => {}))
+          .then(() => resp);
+      }
+      return resp;
     })
+    .catch(() => null);
+
+  event.waitUntil(networkPromise);
+
+  event.respondWith(
+    cachePromise.then((cache) =>
+      cache.match(req).then((cached) => {
+        if (cached) return cached;
+        return networkPromise.then((resp) => resp || Response.error());
+      })
+    )
   );
 });

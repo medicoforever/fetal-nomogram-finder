@@ -507,7 +507,29 @@
     activeCalcTab: 'edd',
     toastTimer: null,
     loadError: null,
+    lastListScrollY: 0,
+    lastFocusedBeforeModal: null,
+    chartExpanded: false,
+    tableExpanded: false,
+    lastChartCompact: null,
+    currentItem: null,
+    currentStruct: null,
   };
+
+  function isDesktopFinePointer() {
+    return (
+      window.innerWidth > 1024 &&
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(hover: hover) and (pointer: fine)').matches
+    );
+  }
+
+  function syncTopbarHeight() {
+    const topbar = document.querySelector('.topbar');
+    if (!topbar) return;
+    const h = Math.ceil(topbar.getBoundingClientRect().height);
+    document.documentElement.style.setProperty('--topbar-h', `${h}px`);
+  }
 
   function readStorage(key, fallback) {
     try {
@@ -543,6 +565,12 @@
     clearSearchBtn: document.getElementById('clearSearchBtn'),
     categoryFilter: document.getElementById('categoryFilter'),
     resetFiltersBtn: document.getElementById('resetFiltersBtn'),
+    mobileFiltersToggleBtn: document.getElementById('mobileFiltersToggleBtn'),
+    activeFiltersBadge: document.getElementById('activeFiltersBadge'),
+    mobileActiveFilterSummary: document.getElementById('mobileActiveFilterSummary'),
+    mobileResetFiltersBtn: document.getElementById('mobileResetFiltersBtn'),
+    mobileFiltersDoneBtn: document.getElementById('mobileFiltersDoneBtn'),
+    filtersPanel: document.getElementById('filtersPanel'),
     pinnedRail: document.getElementById('pinnedRail'),
     pinnedRailContent: document.getElementById('pinnedRailContent'),
     resultsCount: document.getElementById('resultsCount'),
@@ -551,6 +579,8 @@
     detailPane: document.getElementById('detailPane'),
     detailContent: document.getElementById('detailContent'),
     mobileBackBtn: document.getElementById('mobileBackBtn'),
+    mobileDetailTitle: document.getElementById('mobileDetailTitle'),
+    mobileDetailCalcBtn: document.getElementById('mobileDetailCalcBtn'),
     calcModal: document.getElementById('calcModal'),
     calcTabs: document.getElementById('calcTabs'),
     calcBody: document.getElementById('calcBody'),
@@ -561,9 +591,9 @@
   function applyTheme(theme) {
     const t = theme === 'light' ? 'light' : 'dark';
     document.documentElement.setAttribute('data-theme', t);
-    el.themeIconSun.hidden = t === 'light';
-    el.themeIconMoon.hidden = t === 'dark';
-    el.metaThemeColor.setAttribute('content', t === 'light' ? '#ffffff' : '#0f1722');
+    if (el.themeIconSun) el.themeIconSun.hidden = t === 'light';
+    if (el.themeIconMoon) el.themeIconMoon.hidden = t === 'dark';
+    el.metaThemeColor?.setAttribute('content', t === 'light' ? '#ffffff' : '#111a24');
     writeStorage(LS_THEME, t);
   }
 
@@ -811,6 +841,57 @@
     return true;
   }
 
+  function setMobileFiltersOpen(open) {
+    const isOpen = Boolean(open);
+    document.body.classList.toggle('mobile-filters-open', isOpen);
+    el.mobileFiltersToggleBtn?.setAttribute('aria-expanded', String(isOpen));
+    syncTopbarHeight();
+  }
+
+  function resetAllFilters() {
+    state.filters = { query: '', category: 'all', trimester: 'all', population: 'all', dataType: 'all', source: 'all' };
+    el.searchInput.value = '';
+    el.categoryFilter.value = 'all';
+    document.querySelectorAll('.chip-strip').forEach((strip) => {
+      strip.querySelectorAll('.chip').forEach((c) => c.classList.toggle('active', c.getAttribute('data-value') === 'all'));
+    });
+    runSearch(false);
+  }
+
+  function getActiveChipLabel(filterKey, fallbackVal) {
+    const activeChip = document.querySelector(`.chip-strip[data-filter="${filterKey}"] .chip.active`);
+    return activeChip ? activeChip.textContent.trim() : fallbackVal;
+  }
+
+  function syncFilterSummary() {
+    const f = state.filters;
+    const parts = [];
+    if (f.category !== 'all') parts.push(f.category);
+    if (f.trimester !== 'all') parts.push(getActiveChipLabel('trimester', f.trimester));
+    if (f.population !== 'all') parts.push(getActiveChipLabel('population', f.population));
+    if (f.dataType !== 'all') parts.push(getActiveChipLabel('dataType', f.dataType));
+    if (f.source !== 'all') parts.push(getActiveChipLabel('source', f.source));
+    const count = parts.length;
+    const total = state.results.length;
+
+    if (el.activeFiltersBadge) {
+      el.activeFiltersBadge.textContent = String(count);
+      el.activeFiltersBadge.hidden = count === 0;
+    }
+    if (el.mobileActiveFilterSummary) {
+      el.mobileActiveFilterSummary.textContent = count > 0 ? parts.join(' · ') : 'All filters';
+    }
+    if (el.mobileResetFiltersBtn) {
+      el.mobileResetFiltersBtn.hidden = count === 0;
+    }
+    if (el.mobileFiltersDoneBtn) {
+      el.mobileFiltersDoneBtn.textContent = `Show ${total} Result${total === 1 ? '' : 's'}`;
+    }
+    if (el.resetFiltersBtn) {
+      el.resetFiltersBtn.hidden = count === 0 && !f.query;
+    }
+  }
+
   function runSearch(preserveSelection = true) {
     const t0 = performance.now();
     const qInfo = expandQueryTokens(state.filters.query);
@@ -830,15 +911,9 @@
 
     el.searchLatency.textContent = state.indexed.length > 0 ? `${elapsed.toFixed(1)} ms` : '';
     el.clearSearchBtn.hidden = !state.filters.query;
-    const anyFilter =
-      state.filters.category !== 'all' ||
-      state.filters.trimester !== 'all' ||
-      state.filters.population !== 'all' ||
-      state.filters.dataType !== 'all' ||
-      state.filters.source !== 'all';
-    el.resetFiltersBtn.hidden = !anyFilter && !state.filters.query;
 
     renderResultsList();
+    syncFilterSummary();
 
     if (matches.length > 0) {
       const stillPresent = preserveSelection && state.selectedId && matches.some((m) => m.item.id === state.selectedId);
@@ -915,6 +990,7 @@
   function renderResultsList() {
     const total = state.results.length;
     el.resultsCount.textContent = `${total} result${total === 1 ? '' : 's'}`;
+    syncFilterSummary();
 
     if (state.nomograms.length === 0) {
       el.resultsList.innerHTML = '';
@@ -949,7 +1025,7 @@
           <div class="result-card ${isActive ? 'active' : ''}" role="option" aria-selected="${isActive}" tabindex="0" data-id="${esc(item.id)}">
             <div class="result-top">
               <h3 class="result-title">${esc(item.title)}</h3>
-              <div style="display:flex;align-items:center;gap:4px;flex-shrink:0;">
+              <div class="result-top-right">
                 ${item.short_name ? `<span class="result-short">${esc(item.short_name)}</span>` : ''}
                 <button type="button" class="pin-mini ${isPinned ? 'pinned' : ''}" data-pin-id="${esc(item.id)}" aria-label="${isPinned ? 'Unpin' : 'Pin'} ${esc(item.title)}" title="${isPinned ? 'Unpin' : 'Pin to top'}">${isPinned ? '★' : '☆'}</button>
               </div>
@@ -1167,6 +1243,17 @@
   }
 
   /* ---------------- Live SVG Curve Plotter ---------------- */
+  function getChartContainerInnerWidth() {
+    const chartEl = document.getElementById('chartContainer');
+    if (chartEl && chartEl.clientWidth > 0) {
+      const cs = window.getComputedStyle(chartEl);
+      const padX = (parseFloat(cs.paddingLeft) || 0) + (parseFloat(cs.paddingRight) || 0);
+      const inner = chartEl.clientWidth - padX;
+      if (inner > 0) return inner;
+    }
+    return Math.max(280, Math.min(window.innerWidth - 52, 640));
+  }
+
   function buildSvgCurve(struct, item, lookupX, lookupVal, evalRes) {
     if (!struct.hasNumericX || struct.numericRows.length < 2) return '';
 
@@ -1175,19 +1262,19 @@
     if (struct.pctCols.length >= 2) {
       series = struct.pctCols.map((c) => {
         const p = c.info.p;
-        let color = '#64748b';
+        let color = 'var(--chart-mid)';
         let dash = '4 4';
         let width = 1.6;
         if (Math.abs(p - 50) <= 1) {
-          color = '#38bdf8';
+          color = 'var(--chart-50)';
           dash = '';
           width = 2.6;
         } else if (p <= 5 || p >= 95) {
-          color = p <= 5 ? '#f43f5e' : '#f59e0b';
+          color = p <= 5 ? 'var(--chart-lo)' : 'var(--chart-hi)';
           dash = '6 4';
           width = 1.8;
         } else if (p <= 10 || p >= 90) {
-          color = '#94a3b8';
+          color = 'var(--chart-mid)';
           dash = '3 4';
           width = 1.4;
         }
@@ -1195,13 +1282,13 @@
       });
     } else if (struct.meanCol && struct.sdCol) {
       series = [
-        { key: '__m2sd', label: '-2SD', synth: -2, color: '#f43f5e', dash: '6 4', width: 1.8 },
-        { key: '__mean', label: 'Mean', synth: 0, color: '#38bdf8', dash: '', width: 2.6 },
-        { key: '__p2sd', label: '+2SD', synth: 2, color: '#f59e0b', dash: '6 4', width: 1.8 },
+        { key: '__m2sd', label: '-2SD', synth: -2, color: 'var(--chart-lo)', dash: '6 4', width: 1.8 },
+        { key: '__mean', label: 'Mean', synth: 0, color: 'var(--chart-50)', dash: '', width: 2.6 },
+        { key: '__p2sd', label: '+2SD', synth: 2, color: 'var(--chart-hi)', dash: '6 4', width: 1.8 },
       ];
     } else {
       // Fallback: plot all numeric value columns
-      const palette = ['#38bdf8', '#10b981', '#f59e0b', '#a78bfa', '#f43f5e'];
+      const palette = ['var(--chart-50)', 'var(--chart-ok)', 'var(--chart-hi)', 'var(--chart-mid)', 'var(--chart-lo)'];
       series = struct.valueCols.slice(0, 5).map((k, idx) => ({
         key: k,
         label: k,
@@ -1237,12 +1324,18 @@
 
     if (isFiniteNum(lookupVal)) allVals.push(lookupVal);
 
-    const W = 640;
-    const H = 264;
-    const padL = 52;
-    const padR = 24;
+    const containerW = getChartContainerInnerWidth();
+    const isCompact = !state.chartExpanded && containerW < 460;
+    state.lastChartCompact = isCompact;
+
+    const W = isCompact ? 360 : 640;
+    const H = isCompact ? 250 : 264;
+    const padL = isCompact ? 44 : 52;
+    const padR = isCompact ? 14 : 24;
     const padT = 18;
-    const padB = 38;
+    const padB = isCompact ? 40 : 38;
+    const tickFontSize = isCompact ? 11.5 : 10.5;
+    const axisFontSize = isCompact ? 11.5 : 11;
     const plotW = W - padL - padR;
     const plotH = H - padT - padB;
 
@@ -1264,19 +1357,21 @@
 
     // Grid & ticks
     const gridLines = [];
-    const yTicks = 5;
+    const yTicks = isCompact ? 4 : 5;
     for (let i = 0; i <= yTicks; i += 1) {
       const yv = minY + ((maxY - minY) * i) / yTicks;
       const py = sy(yv);
       gridLines.push(`<line x1="${padL}" y1="${py.toFixed(1)}" x2="${W - padR}" y2="${py.toFixed(1)}" stroke="currentColor" stroke-opacity="0.12" stroke-dasharray="3 4"/>`);
-      gridLines.push(`<text x="${padL - 8}" y="${(py + 3.5).toFixed(1)}" text-anchor="end" fill="currentColor" fill-opacity="0.62" font-size="10.5" font-family="ui-monospace, monospace">${esc(fmtNum(yv))}</text>`);
+      gridLines.push(`<text x="${padL - (isCompact ? 5 : 8)}" y="${(py + 3.5).toFixed(1)}" text-anchor="end" fill="currentColor" fill-opacity="0.72" font-size="${tickFontSize}" font-family="ui-monospace, monospace">${esc(fmtNum(yv))}</text>`);
     }
-    const xTicks = Math.min(8, Math.max(4, Math.floor(struct.numericRows.length / 2)));
+    const xTicks = isCompact
+      ? Math.min(5, Math.max(3, Math.floor(struct.numericRows.length / 2)))
+      : Math.min(8, Math.max(4, Math.floor(struct.numericRows.length / 2)));
     for (let i = 0; i <= xTicks; i += 1) {
       const xv = minX + ((maxX - minX) * i) / xTicks;
       const px = sx(xv);
       gridLines.push(`<line x1="${px.toFixed(1)}" y1="${padT}" x2="${px.toFixed(1)}" y2="${padT + plotH}" stroke="currentColor" stroke-opacity="0.08"/>`);
-      gridLines.push(`<text x="${px.toFixed(1)}" y="${H - 18}" text-anchor="middle" fill="currentColor" fill-opacity="0.62" font-size="10.5" font-family="ui-monospace, monospace">${esc(fmtNum(xv, maxX - minX <= 10 ? 1 : 0))}</text>`);
+      gridLines.push(`<text x="${px.toFixed(1)}" y="${H - (isCompact ? 20 : 18)}" text-anchor="middle" fill="currentColor" fill-opacity="0.72" font-size="${tickFontSize}" font-family="ui-monospace, monospace">${esc(fmtNum(xv, maxX - minX <= 10 ? 1 : 0))}</text>`);
     }
 
     // Normal shaded band between lowest & highest plotted curve (typically 5th–95th or ±2SD)
@@ -1286,7 +1381,7 @@
       const hiS = series[series.length - 1].points;
       const top = hiS.map(([x, y], i) => `${i === 0 ? 'M' : 'L'}${sx(x).toFixed(1)},${sy(y).toFixed(1)}`).join(' ');
       const bot = loS.slice().reverse().map(([x, y]) => `L${sx(x).toFixed(1)},${sy(y).toFixed(1)}`).join(' ');
-      shadePath = `<path d="${top} ${bot} Z" fill="#38bdf8" fill-opacity="0.09"/>`;
+      shadePath = `<path d="${top} ${bot} Z" fill="var(--chart-50)" fill-opacity="0.09"/>`;
     }
 
     const lines = series.map((s) => {
@@ -1298,23 +1393,24 @@
     let marker = '';
     if (isFiniteNum(lookupX) && lookupX >= minX && lookupX <= maxX) {
       const cx = sx(lookupX);
-      marker += `<line x1="${cx.toFixed(1)}" y1="${padT}" x2="${cx.toFixed(1)}" y2="${padT + plotH}" stroke="#38bdf8" stroke-width="1.2" stroke-dasharray="4 3" opacity="0.75"/>`;
+      marker += `<line x1="${cx.toFixed(1)}" y1="${padT}" x2="${cx.toFixed(1)}" y2="${padT + plotH}" stroke="var(--chart-50)" stroke-width="1.2" stroke-dasharray="4 3" opacity="0.75"/>`;
       if (isFiniteNum(lookupVal)) {
         const cy = sy(lookupVal);
-        let dotColor = '#38bdf8';
+        let dotColor = 'var(--chart-50)';
         if (evalRes) {
-          if (evalRes.severity === 'normal') dotColor = '#10b981';
-          else if (evalRes.severity === 'borderline') dotColor = '#f59e0b';
-          else if (evalRes.severity === 'abnormal') dotColor = '#f43f5e';
+          if (evalRes.severity === 'normal') dotColor = 'var(--chart-ok)';
+          else if (evalRes.severity === 'borderline') dotColor = 'var(--chart-hi)';
+          else if (evalRes.severity === 'abnormal') dotColor = 'var(--chart-lo)';
         }
         marker += `<line x1="${padL}" y1="${cy.toFixed(1)}" x2="${W - padR}" y2="${cy.toFixed(1)}" stroke="${dotColor}" stroke-width="1" stroke-dasharray="3 4" opacity="0.6"/>`;
         marker += `<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="7.5" fill="${dotColor}" fill-opacity="0.22"/>`;
-        marker += `<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="4.8" fill="${dotColor}" stroke="#0b1118" stroke-width="1.8"/>`;
+        marker += `<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="4.8" fill="${dotColor}" stroke="var(--bg)" stroke-width="1.8"/>`;
       }
     }
 
     const xAxisTitle = `${struct.xLabel}`;
     const yAxisTitle = item.parameter_unit && item.parameter_unit !== 'text' ? item.parameter_unit : '';
+    const yTitleX = isCompact ? 10 : 14;
 
     const legend = series
       .map(
@@ -1325,15 +1421,17 @@
 
     return `
       <div class="chart-wrap">
-        <svg class="nomo-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Percentile curve for ${esc(item.title)}">
-          ${gridLines.join('')}
-          <rect x="${padL}" y="${padT}" width="${plotW}" height="${plotH}" fill="none" stroke="currentColor" stroke-opacity="0.24"/>
-          ${shadePath}
-          ${lines}
-          ${marker}
-          <text x="${(padL + plotW / 2).toFixed(1)}" y="${H - 3}" text-anchor="middle" fill="currentColor" fill-opacity="0.72" font-size="11" font-weight="600">${esc(xAxisTitle)}</text>
-          ${yAxisTitle ? `<text x="14" y="${(padT + plotH / 2).toFixed(1)}" transform="rotate(-90 14 ${(padT + plotH / 2).toFixed(1)})" text-anchor="middle" fill="currentColor" fill-opacity="0.72" font-size="11" font-weight="600">${esc(yAxisTitle)}</text>` : ''}
-        </svg>
+        <div class="chart-scroll">
+          <svg class="nomo-svg${state.chartExpanded ? ' chart-expanded' : ''}" viewBox="0 0 ${W} ${H}" role="img" aria-label="Percentile curve for ${esc(item.title)}">
+            ${gridLines.join('')}
+            <rect x="${padL}" y="${padT}" width="${plotW}" height="${plotH}" fill="none" stroke="currentColor" stroke-opacity="0.24"/>
+            ${shadePath}
+            ${lines}
+            ${marker}
+            <text x="${(padL + plotW / 2).toFixed(1)}" y="${H - 4}" text-anchor="middle" fill="currentColor" fill-opacity="0.78" font-size="${axisFontSize}" font-weight="600">${esc(xAxisTitle)}</text>
+            ${yAxisTitle ? `<text x="${yTitleX}" y="${(padT + plotH / 2).toFixed(1)}" transform="rotate(-90 ${yTitleX} ${(padT + plotH / 2).toFixed(1)})" text-anchor="middle" fill="currentColor" fill-opacity="0.78" font-size="${axisFontSize}" font-weight="600">${esc(yAxisTitle)}</text>` : ''}
+          </svg>
+        </div>
         <div class="chart-legend">${legend}</div>
       </div>
     `;
@@ -1360,14 +1458,67 @@
     return parts.join(' ');
   }
 
+  function openMobileDetail(item) {
+    if (window.innerWidth > 1024) return;
+    const wasOpen = document.body.classList.contains('mobile-detail-open');
+    if (!wasOpen) {
+      state.lastListScrollY = window.scrollY || window.pageYOffset || 0;
+      document.body.classList.add('mobile-detail-open');
+      try {
+        if (!history.state || history.state.nomoLayer !== 'detail') {
+          history.pushState({ nomoLayer: 'detail' }, '');
+        }
+      } catch {
+        /* ignore history errors in restricted origins */
+      }
+    }
+    if (el.mobileDetailTitle) {
+      el.mobileDetailTitle.textContent = item ? (item.short_name || item.title || '') : '';
+    }
+    window.scrollTo(0, 0);
+    syncTopbarHeight();
+  }
+
+  function closeMobileDetail(fromPopState = false, opts = {}) {
+    if (!document.body.classList.contains('mobile-detail-open')) return;
+    const restoreScroll = opts.restoreScroll !== false;
+    document.body.classList.remove('mobile-detail-open');
+    if (el.mobileDetailTitle) el.mobileDetailTitle.textContent = '';
+    syncTopbarHeight();
+    if (restoreScroll) {
+      window.scrollTo(0, state.lastListScrollY || 0);
+    }
+    if (!fromPopState) {
+      try {
+        if (history.state && history.state.nomoLayer === 'detail') {
+          history.back();
+        }
+      } catch {
+        /* ignore history errors */
+      }
+    }
+  }
+
+  function refreshTableScrollHint() {
+    const hint = document.getElementById('tableScrollHint');
+    const scroller = el.detailContent?.querySelector('.table-scroll');
+    if (!hint || !scroller) return;
+    hint.hidden = !(scroller.scrollWidth > scroller.clientWidth + 2);
+  }
+
   /* ---------------- Detail View Renderer ---------------- */
   function selectNomogram(id, pushRecent = true) {
     const item = state.nomograms.find((n) => n.id === id);
     if (!item) return;
     state.selectedId = id;
+    state.chartExpanded = false;
+    state.tableExpanded = false;
+    state.lastChartCompact = null;
 
     // Default lookup X to midpoint of table
     const struct = analyzeTableStructure(item);
+    state.currentItem = item;
+    state.currentStruct = struct;
     if (struct.hasNumericX) {
       const midIdx = Math.floor(struct.numericRows.length / 2);
       state.lookupX = struct.numericRows[midIdx].xNum;
@@ -1389,9 +1540,7 @@
       card.setAttribute('aria-selected', String(match));
     });
 
-    if (window.innerWidth <= 1024) {
-      document.body.classList.add('mobile-detail-open');
-    }
+    openMobileDetail(item);
 
     renderDetail(item, struct);
   }
@@ -1420,13 +1569,13 @@
               <div class="field">
                 <label for="lookupXInput">${esc(struct.xLabel)}</label>
                 <div class="field-row">
-                  <input id="lookupXInput" type="number" step="${step}" min="${struct.minX}" max="${struct.maxX}" value="${esc(state.lookupX)}">
+                  <input id="lookupXInput" type="number" inputmode="decimal" step="${step}" min="${struct.minX}" max="${struct.maxX}" value="${esc(state.lookupX)}">
                 </div>
                 <input id="lookupXSlider" type="range" step="${step}" min="${struct.minX}" max="${struct.maxX}" value="${esc(state.lookupX)}" aria-label="Slide ${esc(struct.xLabel)}">
               </div>
               <div class="field">
                 <label for="lookupValInput">Measured Value ${item.parameter_unit && item.parameter_unit !== 'text' ? `(${esc(item.parameter_unit)})` : ''}</label>
-                <input id="lookupValInput" type="number" step="any" placeholder="Optional — e.g. 1.35">
+                <input id="lookupValInput" type="number" inputmode="decimal" step="any" placeholder="Optional — e.g. 1.35">
               </div>
             </div>
             <div id="lookupOutput" class="lookup-output"></div>
@@ -1436,7 +1585,10 @@
         <section class="panel" id="chartPanel">
           <div class="panel-head">
             <h3>Percentile / Reference Curve</h3>
-            <span class="badge badge-neutral">Live SVG Plot</span>
+            <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:flex-end;">
+              <button type="button" id="chartZoomBtn" class="btn-ghost btn-compact" aria-pressed="${state.chartExpanded}">${state.chartExpanded ? 'Fit' : 'Wide View'}</button>
+              <span class="badge badge-neutral">Live SVG Plot</span>
+            </div>
           </div>
           <div class="panel-body" id="chartContainer"></div>
         </section>
@@ -1457,7 +1609,7 @@
                   const defaultVal = /^(ga|ga_w|ga_wks|weeks?)$/i.test(v) && isFiniteNum(state.lookupX) && item.input_type === 'ga_weeks'
                     ? String(state.lookupX)
                     : '';
-                  return `<div class="field"><label for="fm_${fIdx}_${esc(v)}">${esc(v)}</label><input id="fm_${fIdx}_${esc(v)}" type="number" step="any" data-fm-idx="${fIdx}" data-fm-var="${esc(v)}" value="${esc(defaultVal)}" placeholder="Enter ${esc(v)}"></div>`;
+                  return `<div class="field"><label for="fm_${fIdx}_${esc(v)}">${esc(v)}</label><input id="fm_${fIdx}_${esc(v)}" type="number" inputmode="decimal" step="any" data-fm-idx="${fIdx}" data-fm-var="${esc(v)}" value="${esc(defaultVal)}" placeholder="Enter ${esc(v)}"></div>`;
                 })
                 .join('')}</div>
                <div class="formula-result-row" id="fm_res_${fIdx}" hidden>
@@ -1525,9 +1677,13 @@
         <section class="panel">
           <div class="panel-head">
             <h3>Reference Table</h3>
-            <span class="badge badge-neutral">${struct.rows.length} rows · click row to plot</span>
+            <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:flex-end;">
+              <button type="button" id="tableExpandBtn" class="btn-ghost btn-compact" aria-pressed="${state.tableExpanded}">${state.tableExpanded ? 'Compact' : 'Expand'}</button>
+              <span class="badge badge-neutral">${struct.rows.length} rows · tap row to plot</span>
+            </div>
           </div>
-          <div class="table-scroll">
+          <div id="tableScrollHint" class="table-scroll-hint" hidden>Swipe table horizontally for more columns →</div>
+          <div class="table-scroll${state.tableExpanded ? ' table-expanded' : ''}">
             <table class="ref-table" id="refTable">
               <thead><tr>${colHeader.map((h) => `<th>${esc(h)}</th>`).join('')}</tr></thead>
               <tbody>
@@ -1565,7 +1721,7 @@
         <div class="detail-actions">
           <button type="button" id="detailPinBtn" class="btn-ghost">${isPinned ? '★ Pinned' : '☆ Pin'}</button>
           <button type="button" id="detailPrintBtn" class="btn-ghost">Print Sheet</button>
-          ${extHref ? `<a class="btn-primary" href="${esc(extHref)}" target="_blank" rel="noopener noreferrer" style="text-decoration:none;">Open Source ↗</a>` : ''}
+          ${extHref ? `<a class="btn-primary" href="${esc(extHref)}" target="_blank" rel="noopener noreferrer">Open Source ↗</a>` : ''}
         </div>
       </header>
 
@@ -1610,6 +1766,28 @@
       copyText(document.getElementById('copyReportPreview').textContent || '');
     });
 
+    const chartZoomBtn = document.getElementById('chartZoomBtn');
+    if (chartZoomBtn) {
+      chartZoomBtn.addEventListener('click', () => {
+        state.chartExpanded = !state.chartExpanded;
+        chartZoomBtn.textContent = state.chartExpanded ? 'Fit' : 'Wide View';
+        chartZoomBtn.setAttribute('aria-pressed', String(state.chartExpanded));
+        updateLookupView(item, struct);
+      });
+    }
+
+    const tableExpandBtn = document.getElementById('tableExpandBtn');
+    const tableScroll = el.detailContent.querySelector('.table-scroll');
+    if (tableExpandBtn && tableScroll) {
+      tableExpandBtn.addEventListener('click', () => {
+        state.tableExpanded = !state.tableExpanded;
+        tableScroll.classList.toggle('table-expanded', state.tableExpanded);
+        tableExpandBtn.textContent = state.tableExpanded ? 'Compact' : 'Expand';
+        tableExpandBtn.setAttribute('aria-pressed', String(state.tableExpanded));
+        refreshTableScrollHint();
+      });
+    }
+
     if (struct.hasNumericX) {
       const xIn = document.getElementById('lookupXInput');
       const xSl = document.getElementById('lookupXSlider');
@@ -1652,6 +1830,8 @@
       const preview = document.getElementById('copyReportPreview');
       if (preview) preview.textContent = buildReportLine(item, struct, null, null, null);
     }
+
+    requestAnimationFrame(refreshTableScrollHint);
 
     // Wire interactive formula cards
     formulas.forEach((f, fIdx) => {
@@ -1746,7 +1926,10 @@
 
     // Update SVG curve
     if (chartEl) {
-      chartEl.innerHTML = buildSvgCurve(struct, item, state.lookupX, state.lookupVal, evalRes);
+      const svgHtml = buildSvgCurve(struct, item, state.lookupX, state.lookupVal, evalRes);
+      chartEl.innerHTML = svgHtml;
+      const zoomBtn = document.getElementById('chartZoomBtn');
+      if (zoomBtn) zoomBtn.hidden = !svgHtml;
     }
 
     // Update Copy-for-Report line
@@ -1795,13 +1978,40 @@
   ];
 
   function openCalcModal() {
+    if (!el.calcModal || !el.calcModal.hidden) return;
+    state.lastFocusedBeforeModal = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     el.calcModal.hidden = false;
+    document.body.classList.add('modal-open');
+    try {
+      if (!history.state || history.state.nomoLayer !== 'calc') {
+        history.pushState({ nomoLayer: 'calc' }, '');
+      }
+    } catch {
+      /* ignore history errors in restricted origins */
+    }
     renderCalcTabs();
     renderCalcTab(state.activeCalcTab);
+    el.closeCalcBtn?.focus({ preventScroll: true });
   }
 
-  function closeCalcModal() {
+  function closeCalcModal(fromPopState = false) {
+    if (!el.calcModal || el.calcModal.hidden) return;
     el.calcModal.hidden = true;
+    document.body.classList.remove('modal-open');
+    if (!fromPopState) {
+      try {
+        if (history.state && history.state.nomoLayer === 'calc') {
+          history.back();
+        }
+      } catch {
+        /* ignore history errors */
+      }
+    }
+    const prev = state.lastFocusedBeforeModal;
+    state.lastFocusedBeforeModal = null;
+    if (prev && typeof prev.focus === 'function' && prev.isConnected) {
+      prev.focus({ preventScroll: true });
+    }
   }
 
   function renderCalcTabs() {
@@ -1854,7 +2064,7 @@
           <div class="formula-expr">${esc(formula.expression || formula.js_expr)}</div>
           ${formula.variables ? `<div class="formula-vars">${esc(formula.variables)}</div>` : ''}
           <div class="calc-grid">
-            ${vars.map((v) => `<div class="field"><label for="qc_${esc(v)}">${esc(v)}</label><input id="qc_${esc(v)}" type="number" step="any" data-qc-var="${esc(v)}" placeholder="${esc(v)}"></div>`).join('')}
+            ${vars.map((v) => `<div class="field"><label for="qc_${esc(v)}">${esc(v)}</label><input id="qc_${esc(v)}" type="number" inputmode="decimal" step="any" data-qc-var="${esc(v)}" placeholder="${esc(v)}"></div>`).join('')}
           </div>
           <div class="formula-result-row" id="qcResRow" hidden>
             <div><div style="font-size:10.5px;text-transform:uppercase;color:var(--text-muted);font-weight:700;">Result</div><div class="formula-result-val" id="qcResVal">—</div><div id="qcResHint" style="font-size:12px;margin-top:3px;color:var(--text-muted);"></div></div>
@@ -1902,9 +2112,16 @@
 
   function renderCalcTab(tabId) {
     state.activeCalcTab = tabId;
+    let activeTabBtn = null;
     el.calcTabs.querySelectorAll('.calc-tab').forEach((b) => {
-      b.classList.toggle('active', b.getAttribute('data-calc-tab') === tabId);
+      const isActive = b.getAttribute('data-calc-tab') === tabId;
+      b.classList.toggle('active', isActive);
+      b.setAttribute('aria-selected', String(isActive));
+      if (isActive) activeTabBtn = b;
     });
+    if (activeTabBtn && typeof activeTabBtn.scrollIntoView === 'function') {
+      activeTabBtn.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+    }
 
     if (tabId === 'edd') {
       const now = new Date();
@@ -1913,7 +2130,7 @@
         <div class="calc-grid">
           <div class="field"><label for="qcLmp">LMP Date</label><input id="qcLmp" type="date"></div>
           <div class="field"><label for="qcScanDate">Scan / Reference Date</label><input id="qcScanDate" type="date" value="${today}"></div>
-          <div class="field"><label for="qcCycle">Cycle Length (days)</label><input id="qcCycle" type="number" min="20" max="45" value="28"></div>
+          <div class="field"><label for="qcCycle">Cycle Length (days)</label><input id="qcCycle" type="number" inputmode="numeric" min="20" max="45" value="28"></div>
         </div>
         <div class="formula-result-row" id="eddOut" hidden>
           <div><div style="font-size:10.5px;text-transform:uppercase;color:var(--text-muted);font-weight:700;">GA &amp; EDD (Naegele adjusted)</div><div class="formula-result-val" id="eddVal">—</div></div>
@@ -1949,8 +2166,8 @@
     if (tabId === 'cpr') {
       el.calcBody.innerHTML = `
         <div class="calc-grid">
-          <div class="field"><label for="qcMca">MCA PI</label><input id="qcMca" type="number" step="0.01" placeholder="e.g. 1.60"></div>
-          <div class="field"><label for="qcUa">UA PI</label><input id="qcUa" type="number" step="0.01" placeholder="e.g. 1.05"></div>
+          <div class="field"><label for="qcMca">MCA PI</label><input id="qcMca" type="number" inputmode="decimal" step="0.01" placeholder="e.g. 1.60"></div>
+          <div class="field"><label for="qcUa">UA PI</label><input id="qcUa" type="number" inputmode="decimal" step="0.01" placeholder="e.g. 1.05"></div>
         </div>
         <div class="formula-result-row" id="cprOut" hidden>
           <div><div style="font-size:10.5px;text-transform:uppercase;color:var(--text-muted);font-weight:700;">CPR &amp; UCR</div><div class="formula-result-val" id="cprVal">—</div></div>
@@ -1976,8 +2193,8 @@
     if (tabId === 'zscore') {
       el.calcBody.innerHTML = `
         <div class="calc-grid">
-          <div class="field"><label for="qcZ">Z-score (SD)</label><input id="qcZ" type="number" step="0.01" placeholder="e.g. -1.645"></div>
-          <div class="field"><label for="qcPct">Percentile (0–100)</label><input id="qcPct" type="number" step="0.1" min="0.01" max="99.99" placeholder="e.g. 5.0"></div>
+          <div class="field"><label for="qcZ">Z-score (SD)</label><input id="qcZ" type="number" inputmode="decimal" step="0.01" placeholder="e.g. -1.645"></div>
+          <div class="field"><label for="qcPct">Percentile (0–100)</label><input id="qcPct" type="number" inputmode="decimal" step="0.1" min="0.01" max="99.99" placeholder="e.g. 5.0"></div>
         </div>
         <p class="calc-note">Exact standard normal conversion (bidirectional). ±1.645 SD ≈ 5th / 95th centile; ±1.96 SD ≈ 2.5th / 97.5th centile; ±2.0 SD ≈ 2.3rd / 97.7th centile.</p>
       `;
@@ -1999,10 +2216,10 @@
     if (tabId === 'cvr') {
       el.calcBody.innerHTML = `
         <div class="calc-grid">
-          <div class="field"><label for="cvrL">Length (cm)</label><input id="cvrL" type="number" step="0.01"></div>
-          <div class="field"><label for="cvrW">Width (cm)</label><input id="cvrW" type="number" step="0.01"></div>
-          <div class="field"><label for="cvrH">Height (cm)</label><input id="cvrH" type="number" step="0.01"></div>
-          <div class="field"><label for="cvrHC">HC (cm)</label><input id="cvrHC" type="number" step="0.1"></div>
+          <div class="field"><label for="cvrL">Length (cm)</label><input id="cvrL" type="number" inputmode="decimal" step="0.01"></div>
+          <div class="field"><label for="cvrW">Width (cm)</label><input id="cvrW" type="number" inputmode="decimal" step="0.01"></div>
+          <div class="field"><label for="cvrH">Height (cm)</label><input id="cvrH" type="number" inputmode="decimal" step="0.01"></div>
+          <div class="field"><label for="cvrHC">HC (cm)</label><input id="cvrHC" type="number" inputmode="decimal" step="0.1"></div>
         </div>
         <div class="formula-result-row" id="cvrOut" hidden>
           <div><div style="font-size:10.5px;text-transform:uppercase;color:var(--text-muted);font-weight:700;">CPAM Volume Ratio (Crombleholme)</div><div class="formula-result-val" id="cvrVal">—</div></div>
@@ -2029,9 +2246,9 @@
     if (tabId === 'lhr') {
       el.calcBody.innerHTML = `
         <div class="calc-grid">
-          <div class="field"><label for="lhrA">Lung D1 (mm)</label><input id="lhrA" type="number" step="0.1"></div>
-          <div class="field"><label for="lhrB">Lung D2 (mm)</label><input id="lhrB" type="number" step="0.1"></div>
-          <div class="field"><label for="lhrHC">HC (mm)</label><input id="lhrHC" type="number" step="0.1"></div>
+          <div class="field"><label for="lhrA">Lung D1 (mm)</label><input id="lhrA" type="number" inputmode="decimal" step="0.1"></div>
+          <div class="field"><label for="lhrB">Lung D2 (mm)</label><input id="lhrB" type="number" inputmode="decimal" step="0.1"></div>
+          <div class="field"><label for="lhrHC">HC (mm)</label><input id="lhrHC" type="number" inputmode="decimal" step="0.1"></div>
         </div>
         <div class="formula-result-row" id="lhrOut" hidden>
           <div><div style="font-size:10.5px;text-transform:uppercase;color:var(--text-muted);font-weight:700;">Observed LHR (longest axis product)</div><div class="formula-result-val" id="lhrVal">—</div></div>
@@ -2172,7 +2389,13 @@
     });
 
     // Search
+    if (isDesktopFinePointer() && el.searchInput && document.activeElement === document.body) {
+      el.searchInput.focus({ preventScroll: true });
+    }
     el.searchInput.addEventListener('input', (e) => {
+      if (window.innerWidth <= 1024 && document.body.classList.contains('mobile-detail-open')) {
+        closeMobileDetail(false, { restoreScroll: false });
+      }
       state.filters.query = e.target.value;
       runSearch(false);
     });
@@ -2180,17 +2403,20 @@
       el.searchInput.value = '';
       state.filters.query = '';
       runSearch(false);
-      el.searchInput.focus();
+      if (isDesktopFinePointer()) el.searchInput.focus();
     });
 
     // Quick term shortcuts
     document.querySelectorAll('.qterm').forEach((btn) => {
       btn.addEventListener('click', () => {
+        if (window.innerWidth <= 1024 && document.body.classList.contains('mobile-detail-open')) {
+          closeMobileDetail(false, { restoreScroll: false });
+        }
         const q = btn.getAttribute('data-query') || '';
         el.searchInput.value = q;
         state.filters.query = q;
         runSearch(false);
-        el.searchInput.focus();
+        if (isDesktopFinePointer()) el.searchInput.focus();
       });
     });
 
@@ -2212,15 +2438,13 @@
       });
     });
 
-    el.resetFiltersBtn.addEventListener('click', () => {
-      state.filters = { query: '', category: 'all', trimester: 'all', population: 'all', dataType: 'all', source: 'all' };
-      el.searchInput.value = '';
-      el.categoryFilter.value = 'all';
-      document.querySelectorAll('.chip-strip').forEach((strip) => {
-        strip.querySelectorAll('.chip').forEach((c) => c.classList.toggle('active', c.getAttribute('data-value') === 'all'));
-      });
-      runSearch(false);
+    el.resetFiltersBtn?.addEventListener('click', resetAllFilters);
+    el.mobileResetFiltersBtn?.addEventListener('click', resetAllFilters);
+    el.mobileFiltersToggleBtn?.addEventListener('click', () => {
+      setMobileFiltersOpen(!document.body.classList.contains('mobile-filters-open'));
     });
+    el.mobileFiltersDoneBtn?.addEventListener('click', () => setMobileFiltersOpen(false));
+    syncFilterSummary();
 
     // Pinned rail delegation
     el.pinnedRailContent.addEventListener('click', (e) => {
@@ -2251,19 +2475,30 @@
       }
     });
 
-    el.mobileBackBtn.addEventListener('click', () => {
-      document.body.classList.remove('mobile-detail-open');
-    });
+    el.mobileBackBtn?.addEventListener('click', () => closeMobileDetail(false));
+    el.mobileDetailCalcBtn?.addEventListener('click', openCalcModal);
 
     // Quick Calc modal
-    el.openCalcBtn.addEventListener('click', openCalcModal);
-    el.closeCalcBtn.addEventListener('click', closeCalcModal);
-    el.calcModal.addEventListener('click', (e) => {
-      if (e.target === el.calcModal) closeCalcModal();
+    el.openCalcBtn?.addEventListener('click', openCalcModal);
+    el.closeCalcBtn?.addEventListener('click', () => closeCalcModal(false));
+    el.calcModal?.addEventListener('click', (e) => {
+      if (e.target === el.calcModal) closeCalcModal(false);
     });
-    el.calcTabs.addEventListener('click', (e) => {
+    el.calcTabs?.addEventListener('click', (e) => {
       const btn = e.target.closest('[data-calc-tab]');
       if (btn) renderCalcTab(btn.getAttribute('data-calc-tab'));
+    });
+
+    // Browser / Android back button integration for detail & modal layers
+    window.addEventListener('popstate', (e) => {
+      const layer = e.state && e.state.nomoLayer;
+      if (!el.calcModal.hidden && layer !== 'calc') {
+        closeCalcModal(true);
+        return;
+      }
+      if (document.body.classList.contains('mobile-detail-open') && layer !== 'detail') {
+        closeMobileDetail(true);
+      }
     });
 
     // Keyboard navigation
@@ -2284,9 +2519,11 @@
       }
       if (e.key === 'Escape') {
         if (!el.calcModal.hidden) {
-          closeCalcModal();
+          closeCalcModal(false);
+        } else if (document.body.classList.contains('mobile-filters-open')) {
+          setMobileFiltersOpen(false);
         } else if (document.body.classList.contains('mobile-detail-open')) {
-          document.body.classList.remove('mobile-detail-open');
+          closeMobileDetail(false);
         } else if (state.filters.query) {
           el.searchInput.value = '';
           state.filters.query = '';
@@ -2318,25 +2555,52 @@
             ? state.selectedId
             : state.results[0].item.id;
           selectNomogram(targetId, true);
-          const lx = document.getElementById('lookupXInput');
-          if (lx) lx.focus();
+          if (isDesktopFinePointer()) {
+            const lx = document.getElementById('lookupXInput');
+            if (lx) lx.focus();
+          }
         }
       }
     });
 
-    // Keep sticky results-pane offset synced with actual .topbar height
+    // Keep sticky offsets synced with actual .topbar height and clean up responsive state on resize
     const topbar = document.querySelector('.topbar');
-    const syncTopbarHeight = () => {
-      if (!topbar) return;
-      const h = Math.ceil(topbar.getBoundingClientRect().height);
-      document.documentElement.style.setProperty('--topbar-h', `${h}px`);
-    };
     syncTopbarHeight();
     if (topbar && typeof ResizeObserver === 'function') {
       new ResizeObserver(syncTopbarHeight).observe(topbar);
-    } else {
-      window.addEventListener('resize', syncTopbarHeight);
     }
+
+    let resizeTimer = null;
+    const handleResponsiveResize = () => {
+      syncTopbarHeight();
+      clearTimeout(resizeTimer);
+      resizeTimer = setTimeout(() => {
+        if (window.innerWidth > 1024 && document.body.classList.contains('mobile-detail-open')) {
+          document.body.classList.remove('mobile-detail-open');
+          if (el.mobileDetailTitle) el.mobileDetailTitle.textContent = '';
+          try {
+            if (history.state && history.state.nomoLayer === 'detail') {
+              history.replaceState(null, '');
+            }
+          } catch {
+            /* ignore history errors */
+          }
+        }
+        if (window.innerWidth > 768 && document.body.classList.contains('mobile-filters-open')) {
+          setMobileFiltersOpen(false);
+        }
+        syncTopbarHeight();
+        if (state.currentItem && state.currentStruct && state.currentStruct.hasNumericX && !state.chartExpanded) {
+          const nextCompact = getChartContainerInnerWidth() < 460;
+          if (state.lastChartCompact !== null && nextCompact !== state.lastChartCompact) {
+            updateLookupView(state.currentItem, state.currentStruct);
+          }
+        }
+        refreshTableScrollHint();
+      }, 150);
+    };
+    window.addEventListener('resize', handleResponsiveResize);
+    window.addEventListener('orientationchange', handleResponsiveResize);
 
     window.addEventListener('online', updateOfflineIndicator);
     window.addEventListener('offline', updateOfflineIndicator);

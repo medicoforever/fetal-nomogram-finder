@@ -1,20 +1,30 @@
 {
+  "id": "./",
   "name": "Nomogram Finder — Radiology Workstation",
   "short_name": "NomogramHub",
   "description": "Offline-ready obstetric, fetal medicine, Doppler, and gynecologic ultrasound nomogram finder prioritized for Indian radiologists.",
+  "lang": "en",
+  "dir": "ltr",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "background_color": "#0b1118",
-  "theme_color": "#0f1722",
+  "theme_color": "#111a24",
   "orientation": "any",
+  "prefer_related_applications": false,
   "categories": ["medical", "reference", "productivity"],
   "icons": [
     {
       "src": "./icons/icon.svg",
       "sizes": "any",
       "type": "image/svg+xml",
-      "purpose": "any maskable"
+      "purpose": "any"
+    },
+    {
+      "src": "./icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "maskable"
     }
   ]
 }
