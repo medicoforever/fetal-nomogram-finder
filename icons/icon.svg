@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192" role="img" aria-label="Nomogram Finder">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0f1722"/>
+      <stop offset="100%" stop-color="#172536"/>
+    </linearGradient>
+    <linearGradient id="band" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.28"/>
+      <stop offset="100%" stop-color="#38bdf8" stop-opacity="0.04"/>
+    </linearGradient>
+  </defs>
+  <rect width="192" height="192" rx="40" fill="url(#bg)"/>
+  <g stroke="#293a4d" stroke-width="2" fill="none">
+    <line x1="32" y1="42" x2="32" y2="152"/>
+    <line x1="32" y1="152" x2="162" y2="152"/>
+    <line x1="32" y1="115" x2="162" y2="115" stroke-dasharray="4 6" opacity="0.55"/>
+    <line x1="32" y1="78" x2="162" y2="78" stroke-dasharray="4 6" opacity="0.55"/>
+  </g>
+  <path d="M36 132 C68 122, 102 88, 156 50 L156 96 C108 124, 72 140, 36 146 Z" fill="url(#band)"/>
+  <path d="M36 132 C68 122, 102 88, 156 50" fill="none" stroke="#f59e0b" stroke-width="3.5" stroke-dasharray="7 5" stroke-linecap="round"/>
+  <path d="M36 139 C70 131, 105 106, 156 72" fill="none" stroke="#38bdf8" stroke-width="5.5" stroke-linecap="round"/>
+  <path d="M36 146 C72 140, 108 124, 156 96" fill="none" stroke="#10b981" stroke-width="3.5" stroke-dasharray="7 5" stroke-linecap="round"/>
+  <circle cx="112" cy="100" r="8" fill="#0b1118" stroke="#38bdf8" stroke-width="4"/>
+  <circle cx="146" cy="40" r="7" fill="#ff9933"/>
+  <circle cx="146" cy="40" r="3" fill="#ffffff"/>
+</svg>
