@@ -1,7 +1,7 @@
 /* Nomogram Finder Service Worker — Offline-First Relative Paths */
 'use strict';
 
-const CACHE_VERSION = 'nomogram-hub-v2';
+const CACHE_VERSION = 'nomogram-hub-v3';
 const SHELL_ASSETS = [
   './',
   './index.html',
