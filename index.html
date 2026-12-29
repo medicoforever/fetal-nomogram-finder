@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0f1722" id="metaThemeColor">
+  <meta name="description" content="Ultra-fast offline radiology nomogram finder for Indian radiologists: obstetric, fetal medicine, Doppler, neurosonography, cardiac, and gynecologic reference tables, curves, and formulas.">
+  <title>Nomogram Finder — Radiology Workstation</title>
+  <link rel="icon" type="image/svg+xml" href="./icons/icon.svg">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <a class="skip-link" href="#searchInput">Skip to search</a>
+
+  <header class="topbar" role="banner">
+    <div class="topbar-inner">
+      <div class="brand">
+        <img src="./icons/icon.svg" alt="" class="brand-icon" width="32" height="32">
+        <div class="brand-text">
+          <h1>Nomogram Finder</h1>
+          <span class="brand-sub" id="datasetMeta">Loading index…</span>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <button type="button" id="indianBoostBtn" class="pill-toggle active" aria-pressed="true" title="Prioritize Indian population, SFM, IRIA-Samrakshan, and INTERGROWTH-21st nomograms">
+          <span class="india-dot" aria-hidden="true"></span>
+          <span>Indian Priority</span>
+        </button>
+
+        <button type="button" id="openCalcBtn" class="btn-ghost" title="Open bedside quick calculators (EDD/GA, CPR, UCR, Z-score, CVR, LHR, Hadlock, MCA-PSV)">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="4" y="2" width="16" height="20" rx="2"/><line x1="8" y1="6" x2="16" y2="6"/><line x1="8" y1="11" x2="10" y2="11"/><line x1="14" y1="11" x2="16" y2="11"/><line x1="8" y1="15" x2="10" y2="15"/><line x1="14" y1="15" x2="16" y2="15"/><line x1="8" y1="19" x2="16" y2="19"/></svg>
+          <span class="btn-label">Quick Calc</span>
+        </button>
+
+        <button type="button" id="themeToggleBtn" class="btn-icon" aria-label="Toggle light or dark mode" title="Toggle Reporting Room Dark / Light mode">
+          <svg id="themeIconSun" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32l1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41m11.32-11.32l1.41-1.41"/></svg>
+          <svg id="themeIconMoon" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" hidden><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+        </button>
+
+        <span id="offlineBadge" class="status-dot" title="Offline cache status"></span>
+      </div>
+    </div>
+
+    <div class="search-bar-wrap">
+      <div class="search-box" role="search">
+        <svg class="search-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+        <input
+          id="searchInput"
+          type="search"
+          autocomplete="off"
+          autocapitalize="none"
+          spellcheck="false"
+          autofocus
+          placeholder="Search nomogram, acronym, cutoff… e.g. afi, cpr, nbl, mca psv, uta, tcd, hadlock, samrakshan, utd, o-rads"
+          aria-label="Search nomograms"
+        >
+        <span id="searchLatency" class="search-latency tabular" aria-live="polite"></span>
+        <button type="button" id="clearSearchBtn" class="clear-btn" aria-label="Clear search" hidden>&times;</button>
+        <kbd class="kbd-hint" aria-hidden="true">/</kbd>
+      </div>
+
+      <div class="quick-terms" aria-label="Quick search shortcuts">
+        <button type="button" class="qterm" data-query="cpr">CPR</button>
+        <button type="button" class="qterm" data-query="afi">AFI</button>
+        <button type="button" class="qterm" data-query="nbl">NBL</button>
+        <button type="button" class="qterm" data-query="mca psv">MCA-PSV</button>
+        <button type="button" class="qterm" data-query="uta">UtA PI</button>
+        <button type="button" class="qterm" data-query="dv">DV</button>
+        <button type="button" class="qterm" data-query="tcd">TCD</button>
+        <button type="button" class="qterm" data-query="lv">LV</button>
+        <button type="button" class="qterm" data-query="bs/bsob">BS/BSOB</button>
+        <button type="button" class="qterm" data-query="efw">EFW</button>
+        <button type="button" class="qterm" data-query="lhr">LHR</button>
+        <button type="button" class="qterm" data-query="cvr">CVR</button>
+        <button type="button" class="qterm" data-query="utd">UTD</button>
+        <button type="button" class="qterm" data-query="o-rads">O-RADS</button>
+        <button type="button" class="qterm" data-query="samrakshan">Samrakshan</button>
+        <button type="button" class="qterm" data-query="sfm">SFM</button>
+        <button type="button" class="qterm" data-query="cervical">Cervix</button>
+        <button type="button" class="qterm" data-query="twin">Twins</button>
+      </div>
+    </div>
+  </header>
+
+  <section class="filters-bar" aria-label="Filters">
+    <div class="filters-inner">
+      <div class="filter-group">
+        <label class="sr-only" for="categoryFilter">Category</label>
+        <select id="categoryFilter" class="filter-select" aria-label="Filter by category">
+          <option value="all">All Categories</option>
+        </select>
+      </div>
+
+      <div class="chip-strip" role="group" aria-label="Trimester filter" data-filter="trimester">
+        <button type="button" class="chip active" data-value="all">All Trim.</button>
+        <button type="button" class="chip" data-value="1st">1st</button>
+        <button type="button" class="chip" data-value="2nd">2nd</button>
+        <button type="button" class="chip" data-value="3rd">3rd</button>
+      </div>
+
+      <div class="chip-strip" role="group" aria-label="Population filter" data-filter="population">
+        <button type="button" class="chip active" data-value="all">All Pop.</button>
+        <button type="button" class="chip" data-value="indian">Indian</button>
+        <button type="button" class="chip" data-value="international">Intl / IG-21</button>
+        <button type="button" class="chip" data-value="other">Western / Other</button>
+      </div>
+
+      <div class="chip-strip" role="group" aria-label="Data type filter" data-filter="dataType">
+        <button type="button" class="chip active" data-value="all">All Types</button>
+        <button type="button" class="chip" data-value="table">Tables</button>
+        <button type="button" class="chip" data-value="formula">Formulas/Calc</button>
+        <button type="button" class="chip" data-value="cutoff">Cutoffs</button>
+        <button type="button" class="chip" data-value="link">Ext Calc</button>
+      </div>
+
+      <div class="chip-strip" role="group" aria-label="Source filter" data-filter="source">
+        <button type="button" class="chip active" data-value="all">All Sources</button>
+        <button type="button" class="chip" data-value="local">Local Atlas</button>
+        <button type="button" class="chip" data-value="barcelona">Barcelona</button>
+        <button type="button" class="chip" data-value="perinatology">Perinatology</button>
+        <button type="button" class="chip" data-value="internet">Guidelines/Web</button>
+      </div>
+
+      <button type="button" id="resetFiltersBtn" class="btn-link" hidden>Reset</button>
+    </div>
+  </section>
+
+  <section id="pinnedRail" class="pinned-rail" aria-label="Pinned and recent nomograms" hidden>
+    <div class="pinned-inner" id="pinnedRailContent"></div>
+  </section>
+
+  <main class="workstation" id="workstation">
+    <section class="results-pane" aria-label="Search results">
+      <div class="pane-head">
+        <span id="resultsCount" class="results-count tabular">0 results</span>
+        <span class="kbd-legend">↑/↓ Navigate · Enter Inspect · Esc Clear</span>
+      </div>
+      <div id="resultsList" class="results-list" role="listbox" aria-label="Nomogram results"></div>
+      <div id="resultsEmpty" class="empty-state" hidden></div>
+    </section>
+
+    <aside class="detail-pane" id="detailPane" aria-label="Nomogram details">
+      <div class="mobile-detail-bar">
+        <button type="button" id="mobileBackBtn" class="btn-ghost">← Back to Results</button>
+      </div>
+      <div id="detailContent" class="detail-content">
+        <div class="welcome-panel">
+          <div class="welcome-icon" aria-hidden="true">
+            <svg viewBox="0 0 64 64" width="44" height="44" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M8 50 L56 50" opacity="0.4"/>
+              <path d="M8 12 L8 50" opacity="0.4"/>
+              <path d="M12 44 C24 38, 36 28, 54 16" stroke="#38bdf8" stroke-width="2.5"/>
+              <path d="M12 40 C24 33, 36 21, 54 10" stroke="#f59e0b" stroke-dasharray="3 3"/>
+              <path d="M12 48 C24 43, 36 35, 54 25" stroke="#10b981" stroke-dasharray="3 3"/>
+              <circle cx="38" cy="27" r="3.5" fill="#38bdf8"/>
+            </svg>
+          </div>
+          <h2>Select a nomogram to inspect</h2>
+          <p>Type any acronym or term above (e.g. <strong>CPR</strong>, <strong>AFI</strong>, <strong>NBL</strong>, <strong>MCA-PSV</strong>, <strong>TCD</strong>, <strong>UTD</strong>, <strong>O-RADS</strong>) or use <strong>Quick Calc</strong> for bedside equations.</p>
+          <div class="welcome-shortcuts">
+            <div><kbd>/</kbd> or <kbd>Ctrl+K</kbd> Focus search</div>
+            <div><kbd>↑</kbd> <kbd>↓</kbd> Browse results</div>
+            <div><kbd>Enter</kbd> Jump to lookup input</div>
+            <div><kbd>Esc</kbd> Clear / close drawer</div>
+          </div>
+        </div>
+      </div>
+    </aside>
+  </main>
+
+  <div id="calcModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="calcModalTitle" hidden>
+    <div class="modal-card">
+      <div class="modal-head">
+        <div>
+          <h2 id="calcModalTitle">Bedside Quick Calculators</h2>
+          <p class="modal-sub">Offline workstation calculators — regression equations bind dynamically to verified merged shard formulas.</p>
+        </div>
+        <button type="button" id="closeCalcBtn" class="btn-icon" aria-label="Close quick calculators">&times;</button>
+      </div>
+      <div id="calcTabs" class="calc-tabs" role="tablist"></div>
+      <div id="calcBody" class="calc-body"></div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+  <script src="./app.js" defer></script>
+</body>
+</html>
