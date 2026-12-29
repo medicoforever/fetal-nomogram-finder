@@ -388,10 +388,9 @@ button {
   margin: 0 auto;
   padding: 7px 16px;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 10px;
-  overflow-x: auto;
-  scrollbar-width: thin;
+  gap: 6px 10px;
 }
 .filter-select {
   background: var(--bg-card);
@@ -400,7 +399,7 @@ button {
   padding: 5px 8px;
   font-size: 12px;
   color: var(--text);
-  max-width: 210px;
+  max-width: 195px;
   flex-shrink: 0;
 }
 .chip-strip {
@@ -494,6 +493,7 @@ button {
   display: flex;
   flex-direction: column;
   min-height: 0;
+  height: calc(100vh - var(--topbar-h, 168px));
   max-height: calc(100vh - var(--topbar-h, 168px));
   position: sticky;
   top: var(--topbar-h, 168px);
@@ -638,7 +638,7 @@ button {
 
 /* Detail Pane */
 .detail-pane {
-  padding: 16px 22px 40px;
+  padding: 16px 22px 64px;
   min-width: 0;
 }
 .mobile-detail-bar {
@@ -1164,10 +1164,10 @@ button {
 }
 .calc-tabs {
   display: flex;
+  flex-wrap: wrap;
   gap: 4px;
   padding: 8px 14px;
   border-bottom: 1px solid var(--border);
-  overflow-x: auto;
   background: var(--bg-card);
 }
 .calc-tab {
@@ -1203,9 +1203,8 @@ button {
 /* Toast */
 .toast {
   position: fixed;
-  bottom: 18px;
-  left: 50%;
-  transform: translateX(-50%);
+  bottom: 72px;
+  right: 22px;
   z-index: 120;
   background: var(--text);
   color: var(--bg);
@@ -1223,6 +1222,7 @@ button {
   }
   .results-pane {
     position: static;
+    height: auto;
     max-height: none;
     border-right: none;
   }
